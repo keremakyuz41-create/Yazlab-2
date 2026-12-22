@@ -1,0 +1,126 @@
+# =====================================================================
+#  Adaptif Trafik Sinyal Kontrol Sistemi - merkezi yapılandırma dosyası
+#  Tüm servisler (sim, spark, decision, experiments) bu dosyayı okur.
+#  Host/port/şifre gibi ortama bağlı değerler .env -> docker-compose
+#  üzerinden ortam değişkeni olarak gelir ve burada ${VAR:-varsayılan}
+#  söz dizimiyle kullanılır.
+# =====================================================================
+
+kafka:
+  bootstrap_servers: "${KAFKA_BOOTSTRAP:-kafka:9092}"
+  topics:
+    raw: "${TOPIC_RAW:-traffic.raw}"              # SUMO -> Spark   (şerit düzeyinde ham ölçüm)
+    metrics: "${TOPIC_METRICS:-traffic.metrics}"      # Spark -> Karar  (pencere bazlı kavşak göstergeleri)
+    tls_state: "${TOPIC_TLS_STATE:-traffic.tls_state}"  # Karar -> ClickHouse (her pencere için seviye/plan)
+    control: "${TOPIC_CONTROL:-traffic.control}"      # Karar -> SUMO   (plan değiştirme komutu)
+    events: "${TOPIC_EVENTS:-traffic.events}"        # SUMO -> ClickHouse (uygulanan değişiklik + gecikme)
+
+clickhouse:
+  host: "${CLICKHOUSE_HOST:-clickhouse}"
+  http_port: "${CLICKHOUSE_HTTP_PORT:-8123}"
+  database: "${CLICKHOUSE_DB:-traffic}"
+  user: "${CLICKHOUSE_USER:-traffic}"
+  password: "${CLICKHOUSE_PASSWORD:-traffic123}"
+
+# ---------------------------------------------------------------------
+# Yol ağı (OpenStreetMap -> SUMO). Başka bir ağ kullanmak için yalnızca
+# osm_file değiştirilip data/network klasörü silinmesi yeterlidir.
+# ---------------------------------------------------------------------
+network:
+  name: "izmit_merkez"
+  osm_file: "/app/data/osm/izmit_merkez.osm"
+  output_dir: "/app/data/network"
+  num_tls: 4                 # kontrol edilecek bağlantılı sinyalize kavşak sayısı (>=3)
+  tls_ids: []                # boş ise otomatik seçilir; elle vermek için ["id1","id2",...]
+  min_links_per_tls: 6       # yaya geçidi gibi basit sinyalleri elemek için
+  cluster_radius_m: 450      # birbirini etkileyen kavşak kümesi yarıçapı
+  default_cycle_s: 90
+
+# ---------------------------------------------------------------------
+# Simülasyon
+# ---------------------------------------------------------------------
+simulation:
+  duration_s: 1800           # her koşu süresi (simülasyon saniyesi)
+  step_length_s: 1.0
+  publish_interval_s: 1      # Kafka'ya kaç sim-saniyede bir ölçüm basılacağı
+  speed_factor: "${SIM_SPEED:-10}"   # 1 duvar saniyesinde kaç sim saniyesi (0 = sınırsız)
+  time_to_teleport_s: 300
+  routes_dir: "/app/data/routes"
+  results_dir: "/app/results"
+
+# ---------------------------------------------------------------------
+# Senaryolar. Trafik talebi sentetik ve tohum (seed) ile tekrarlanabilir.
+# base_period_s: arka plan talebinde iki araç arası ortalama süre.
+# extra_flows: belirli bir kavşak yaklaşımına ek talep (via ile zorlanır).
+#   target_tls: seçilen kavşak listesindeki sıra (0,1,2,...)
+#   approach: major (en çok şeritli giriş) | minor (en az şeritli giriş)
+# events: çalışma anında TraCI ile uygulanan bozulmalar
+# ---------------------------------------------------------------------
+scenarios:
+  normal:
+    description: "Normal trafik - dengeli arka plan talebi"
+    base_period_s: 2.2
+    extra_flows: []
+    events: []
+  surge:
+    description: "Ana yönde ani talep artışı (600-1400 s)"
+    base_period_s: 2.2
+    extra_flows:
+      - { target_tls: 0, approach: major, begin: 600, end: 1400, period_s: 2.5 }
+    events: []
+  side_inflow:
+    description: "Yan yoldan yüksek katılım (300-1500 s)"
+    base_period_s: 2.2
+    extra_flows:
+      - { target_tls: 1, approach: minor, begin: 300, end: 1500, period_s: 3.0 }
+    events: []
+  lane_reduction:
+    description: "Tek şerit kapasite azalması + biriken kuyruk (500-1500 s)"
+    base_period_s: 2.0
+    extra_flows: []
+    events:
+      - { type: lane_slowdown, target_tls: 2, approach: major, lane_index: 0, begin: 500, end: 1500, max_speed: 2.0 }
+
+# ---------------------------------------------------------------------
+# Deney planı (Bölüm 7): her senaryo x her tohum x {fixed, adaptive}
+# ---------------------------------------------------------------------
+experiments:
+  scenarios: ["normal", "surge", "side_inflow", "lane_reduction"]
+  seeds: [11, 22, 33]
+  modes: ["fixed", "adaptive"]
+  cooldown_s: 8              # koşular arası bekleme (pipeline boşalsın)
+
+# ---------------------------------------------------------------------
+# Spark Structured Streaming
+# ---------------------------------------------------------------------
+spark:
+  window: "10 seconds"       # sim-zamanı tabanlı tumbling pencere
+  watermark: "2 seconds"
+  trigger: "1 second"
+  shuffle_partitions: 4
+  progress_interval_s: 2     # işlenen kayıt/saniye istatistiği aralığı
+
+# ---------------------------------------------------------------------
+# Sinyal planları: hepsi aynı faz sırasını kullanır, sadece süreler değişir
+# (güvenli geçiş - sarı/kırmızı fazlar korunur).
+# ---------------------------------------------------------------------
+plans:
+  min_green_s: 8
+  max_green_s: 70
+  high_balanced_factor: 1.35   # high_balanced: tüm yeşiller uzar (yüksek, dengeli talep)
+  priority_factor: 1.7         # prio_k: k. yeşil faz uzar
+  priority_others_factor: 0.8  #        diğer yeşiller kısalır
+
+# ---------------------------------------------------------------------
+# Eşik tabanlı karar mantığı (Bölüm 5). Değerler şerit başına normalize.
+# ---------------------------------------------------------------------
+decision:
+  thresholds:
+    queue_per_lane:   { low: 1.0, high: 3.0 }   # araç/şerit
+    avg_wait_s:       { low: 12.0, high: 35.0 } # araç başına birikmiş bekleme
+    occupancy_pct:    { low: 10.0, high: 28.0 }
+  hysteresis: 0.20             # HIGH'dan çıkmak için eşiğin %20 altına inilmeli
+  high_consecutive_windows: 3  # HIGH bu kadar ardışık pencere sürerse plan değişir
+  normal_consecutive_windows: 4
+  min_control_interval_s: 60   # iki plan değişikliği arası minimum sim süresi
+  imbalance_ratio: 0.45        # en yoğun faz grubunun kuyruk payı >= bu ise prio_k
