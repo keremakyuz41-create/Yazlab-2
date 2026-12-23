@@ -1,0 +1,184 @@
+{
+  "network": "izmit_merkez",
+  "tls": [
+    {
+      "id": "joinedS_9652934400_cluster_10233342930_1295374356_2042981016_9652934399_#2more",
+      "x": 2532.641818181818,
+      "y": 575.5909090909092,
+      "links": 11,
+      "incoming_edges": [
+        {
+          "id": "227656426#0",
+          "name": "",
+          "lanes": 2,
+          "priority": 12,
+          "length": 574.2
+        },
+        {
+          "id": "227656401#11",
+          "name": "",
+          "lanes": 2,
+          "priority": 12,
+          "length": 119.7
+        },
+        {
+          "id": "227656401#12",
+          "name": "",
+          "lanes": 2,
+          "priority": 12,
+          "length": 16.0
+        },
+        {
+          "id": "1156883668#0",
+          "name": "",
+          "lanes": 2,
+          "priority": 12,
+          "length": 0.2
+        },
+        {
+          "id": "83239177",
+          "name": "",
+          "lanes": 1,
+          "priority": 7,
+          "length": 182.6
+        }
+      ]
+    },
+    {
+      "id": "joinedS_9650156362_cluster_11599236585_11599236586_2247600934_9650156336_#2more",
+      "x": 2692.9528571428573,
+      "y": 486.4157142857144,
+      "links": 7,
+      "incoming_edges": [
+        {
+          "id": "1050082401#1",
+          "name": "Oramiral Salim Dervişoğllu Caddesi",
+          "lanes": 1,
+          "priority": 11,
+          "length": 289.3
+        },
+        {
+          "id": "83239157#3",
+          "name": "Oramiral Salim Dervişoğllu Caddesi",
+          "lanes": 1,
+          "priority": 11,
+          "length": 113.6
+        },
+        {
+          "id": "1050082401#2",
+          "name": "Oramiral Salim Dervişoğllu Caddesi",
+          "lanes": 1,
+          "priority": 11,
+          "length": 11.6
+        },
+        {
+          "id": "215342705#1",
+          "name": "",
+          "lanes": 1,
+          "priority": 10,
+          "length": 270.3
+        }
+      ]
+    },
+    {
+      "id": "cluster_1690962129_2373663215_2373663216_9650156413_#3more",
+      "x": 2340.92,
+      "y": 449.52,
+      "links": 6,
+      "incoming_edges": [
+        {
+          "id": "1050082401#4",
+          "name": "Oramiral Salim Dervişoğllu Caddesi",
+          "lanes": 1,
+          "priority": 11,
+          "length": 333.1
+        },
+        {
+          "id": "114849834#11",
+          "name": "Oramiral Salim Dervişoğllu Caddesi",
+          "lanes": 1,
+          "priority": 11,
+          "length": 143.2
+        },
+        {
+          "id": "156856395#0",
+          "name": "",
+          "lanes": 1,
+          "priority": 7,
+          "length": 20.0
+        }
+      ]
+    },
+    {
+      "id": "joinedS_9449574100_9449574102_9449574110_9449574117_#4more",
+      "x": 2365.416875,
+      "y": 885.094375,
+      "links": 16,
+      "incoming_edges": [
+        {
+          "id": "83239151#2",
+          "name": "Gazanfer Bilge Bulvarı",
+          "lanes": 3,
+          "priority": 12,
+          "length": 17.0
+        },
+        {
+          "id": "875606262",
+          "name": "Gazanfer Bilge Bulvarı",
+          "lanes": 2,
+          "priority": 12,
+          "length": 297.9
+        },
+        {
+          "id": "1024798803",
+          "name": "Atatürk Bulvarı",
+          "lanes": 2,
+          "priority": 12,
+          "length": 25.8
+        },
+        {
+          "id": "114333139#0",
+          "name": "Şehit Rafet Karacan Bulvarı",
+          "lanes": 2,
+          "priority": 12,
+          "length": 12.2
+        },
+        {
+          "id": "200976551#39",
+          "name": "Cumhuriyet Bulvarı",
+          "lanes": 2,
+          "priority": 12,
+          "length": 10.7
+        },
+        {
+          "id": "1024798802#0",
+          "name": "",
+          "lanes": 2,
+          "priority": 7,
+          "length": 24.7
+        },
+        {
+          "id": "1024798816#0",
+          "name": "",
+          "lanes": 1,
+          "priority": 7,
+          "length": 25.3
+        },
+        {
+          "id": "598505220#0",
+          "name": "",
+          "lanes": 1,
+          "priority": 7,
+          "length": 11.2
+        },
+        {
+          "id": "1024798808#0",
+          "name": "",
+          "lanes": 1,
+          "priority": 7,
+          "length": 8.6
+        }
+      ]
+    }
+  ]
+}

@@ -28,7 +28,6 @@ def run_netconvert(osm_file: str, net_file: str, cycle: int):
         "--roundabouts.guess",
         "--junctions.join",
         "--tls.guess-signals",
-        "--tls.discard-simple",
         "--tls.join",
         "--tls.default-type", "static",
         "--tls.cycle.time", str(cycle),
