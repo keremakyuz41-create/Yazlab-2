@@ -1,0 +1,29 @@
+scenario,metric,fixed,adaptive,improvement_pct
+lane_reduction,Ort. bekleme süresi (s),25.63,27.26,-6.36
+lane_reduction,Ort. kuyruk (araç/kavşak),2.113,2.203,-4.29
+lane_reduction,Ort. seyahat süresi (s),201.907,203.363,-0.72
+lane_reduction,Ort. zaman kaybı (s),62.247,64.01,-2.83
+lane_reduction,Ort. duruş sayısı,0.96,0.966,-0.62
+lane_reduction,Throughput (araç/saat),1410.667,1404.0,-0.47
+lane_reduction,Ort. hız (m/s),9.767,9.672,-0.97
+normal,Ort. bekleme süresi (s),24.917,25.517,-2.41
+normal,Ort. kuyruk (araç/kavşak),1.913,1.941,-1.48
+normal,Ort. seyahat süresi (s),201.053,201.527,-0.24
+normal,Ort. zaman kaybı (s),61.003,61.543,-0.89
+normal,Ort. duruş sayısı,0.929,0.931,-0.22
+normal,Throughput (araç/saat),1286.0,1285.333,-0.05
+normal,Ort. hız (m/s),9.878,9.853,-0.25
+side_inflow,Ort. bekleme süresi (s),60.067,58.243,3.04
+side_inflow,Ort. kuyruk (araç/kavşak),3.037,3.215,-5.87
+side_inflow,Ort. seyahat süresi (s),263.023,260.58,0.93
+side_inflow,Ort. zaman kaybı (s),114.033,111.673,2.07
+side_inflow,Ort. duruş sayısı,2.041,1.958,4.08
+side_inflow,Throughput (araç/saat),1610.667,1615.333,0.29
+side_inflow,Ort. hız (m/s),8.101,8.177,0.94
+surge,Ort. bekleme süresi (s),107.673,87.223,18.99
+surge,Ort. kuyruk (araç/kavşak),13.209,9.628,27.11
+surge,Ort. seyahat süresi (s),292.2,277.157,5.15
+surge,Ort. zaman kaybı (s),170.493,150.75,11.58
+surge,Ort. duruş sayısı,3.189,2.856,10.44
+surge,Throughput (araç/saat),1536.667,1692.667,10.15
+surge,Ort. hız (m/s),6.16,6.807,10.51

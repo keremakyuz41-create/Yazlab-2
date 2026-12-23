@@ -2,5 +2,11 @@ __pycache__/
 *.pyc
 results/*
 !results/.gitkeep
+!results/runs.csv
+!results/summary.csv
+!results/comparison.csv
+!results/comparison.md
+!results/system_metrics.csv
+!results/plots/
 data/routes/*
 !data/routes/.gitkeep

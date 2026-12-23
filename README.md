@@ -99,6 +99,7 @@ docker compose down -v       # ClickHouse verisini de sil
 ```
 
 Ağı başka bir OSM dosyasından yeniden üretmek için `config/config.yaml` içinde `network.osm_file` değerini değiştirin,
+`network.tls_programs` değerini `{}` yapın (kavşak ID'leri ağa özeldir),
 `data/network/` ve `data/routes/` içeriğini silin ve `docker compose run --rm sim network --force` çalıştırın.
 
 ## Veri seti ve senaryolar
@@ -106,18 +107,23 @@ Ağı başka bir OSM dosyasından yeniden üretmek için `config/config.yaml` i�
 * **Konum:** İzmit merkez (Kocaeli), sınır kutusu `29.932,40.758 – 29.950,40.768`.
   Kaynak: © OpenStreetMap katkıcıları, ODbL lisansı. Dosya: `data/osm/izmit_merkez.osm` (OSM API v0.6 `map` çağrısı).
 * **Ağ:** `netconvert` ile yalnızca binek araç yolları, OSM sinyalleri (`--tls.guess-signals --tls.join`), sabit zamanlı programlar.
+  `config.yaml` içindeki `network.tls_programs` ile bir kavşağın üretilen programı değiştirilebilir. Kavşak 4'te (Atatürk / Cumhuriyet Blv.)
+  netconvert 9 dur çizgisine sırayla yeşil verip 333 s'lik döngü ürettiği için 4 fazlı, 120 s'lik program tanımlanmıştır.
 * **Kavşak seçimi:** En az 6 bağlantıya sahip sinyaller arasından, 450 m yarıçapta en çok komşusu olan kavşak merkez alınır
   ve ona en yakın kavşaklar eklenerek **4 bağlantılı sinyalize kavşak** seçilir (`data/network/selected_tls.json`).
   `network.tls_ids` ile elle de verilebilir.
+
+  ![Kontrol edilen kavşaklar](docs/kavsak_haritasi.png)
+
 * **Talep:** Ağ kenarındaki giriş/çıkış yolları arasında Poisson gelişli sentetik yolculuklar (tohum ile tekrarlanabilir),
   `duarouter` ile rotalanır. Aynı (senaryo, tohum) için rota dosyası bir kez üretilir ve sabit/adaptif koşularda **aynen** kullanılır.
 
 | Senaryo | Tanım |
 |---|---|
 | `normal` | Dengeli arka plan talebi |
-| `surge` | 600–1400 s arası 0. kavşağın ana yaklaşımına ani talep artışı |
-| `side_inflow` | 300–1500 s arası 1. kavşağın yan yolundan yüksek katılım |
-| `lane_reduction` | 500–1500 s arası 2. kavşağın ana yaklaşımında tek şerit kapasite azalması (hız 2 m/s) + yüksek talep |
+| `surge` | 600–1400 s arası Kavşak 1'in ana yaklaşımına ani talep artışı |
+| `side_inflow` | 300–1500 s arası Kavşak 2'nin yan yolundan yüksek katılım |
+| `lane_reduction` | 500–1500 s arası Kavşak 3'ün ana yaklaşımında tek şerit kapasite azalması (hız 2 m/s) + yüksek talep |
 
 ## Eşik (threshold) mantığı
 
@@ -148,6 +154,21 @@ Tüm planlar aynı faz dizisini kullanır, yalnızca yeşil süreleri değişir;
 * **Sistem:** uçtan uca gecikme (SUMO'da ölçümün üretilmesi → kararın TraCI ile uygulanması), pencere→karar gecikmesi,
   Spark işlenen kayıt/saniye ve mikro-batch süresi, üretici kayıt/saniye, ham veri akışındaki en büyük boşluk (süreklilik).
 * **Karşılaştırma:** sabit ve adaptif arasında yüzde iyileşme (`results/comparison.md`).
+
+Ortalamalar yola çıkan tüm araçları kapsar (koşu sonunda yolda kalanlar dahil); throughput yalnızca varışını tamamlayanlardan hesaplanır.
+
+## Sonuç özeti
+
+24 koşunun (4 senaryo × 3 tohum × 2 yöntem) tohum ortalamaları:
+
+| Senaryo | Bekleme sabit → adaptif (s) | Bekleme iyileşmesi | Kuyruk iyileşmesi | Throughput iyileşmesi |
+|---|---|---:|---:|---:|
+| `normal` | 24,9 → 25,5 | −%2,4 | −%1,5 | −%0,1 |
+| `surge` | 107,7 → 87,2 | **+%19,0** | **+%27,1** | **+%10,2** |
+| `side_inflow` | 60,1 → 58,2 | +%3,0 | −%5,9 | +%0,3 |
+| `lane_reduction` | 25,6 → 27,3 | −%6,4 | −%4,3 | −%0,5 |
+
+Uçtan uca gecikme (144 plan değişimi): ortalama 2,20 s, p95 2,69 s. Ayrıntılar: [results/comparison.md](results/comparison.md) ve `results/plots/`.
 
 ## Klasör yapısı
 
