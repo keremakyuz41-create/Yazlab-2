@@ -1,0 +1,223 @@
+{
+  "uid": "adaptive-traffic",
+  "title": "Adaptif Trafik Sinyal Kontrolü – Canlı",
+  "tags": ["trafik", "sumo", "kafka", "spark"],
+  "timezone": "browser",
+  "schemaVersion": 39,
+  "version": 1,
+  "editable": true,
+  "refresh": "5s",
+  "time": { "from": "now-30m", "to": "now" },
+  "templating": {
+    "list": [
+      {
+        "name": "run",
+        "label": "Koşu (run_id)",
+        "type": "query",
+        "datasource": { "type": "grafana-clickhouse-datasource", "uid": "clickhouse" },
+        "query": "SELECT run_id FROM traffic.tls_state GROUP BY run_id ORDER BY max(ts) DESC LIMIT 100",
+        "definition": "SELECT run_id FROM traffic.tls_state GROUP BY run_id ORDER BY max(ts) DESC LIMIT 100",
+        "refresh": 2,
+        "sort": 0,
+        "multi": false,
+        "includeAll": false
+      }
+    ]
+  },
+  "panels": [
+    {
+      "id": 1, "type": "table", "title": "Kavşakların anlık durumu (son pencere)",
+      "gridPos": { "h": 7, "w": 24, "x": 0, "y": 0 },
+      "datasource": { "type": "grafana-clickhouse-datasource", "uid": "clickhouse" },
+      "fieldConfig": {
+        "defaults": {},
+        "overrides": [
+          {
+            "matcher": { "id": "byName", "options": "Seviye" },
+            "properties": [
+              { "id": "custom.cellOptions", "value": { "type": "color-background" } },
+              { "id": "mappings", "value": [ { "type": "value", "options": {
+                "LOW": { "color": "green", "index": 0 },
+                "MEDIUM": { "color": "orange", "index": 1 },
+                "HIGH": { "color": "red", "index": 2 } } } ] }
+            ]
+          }
+        ]
+      },
+      "targets": [
+        {
+          "refId": "A", "editorType": "sql", "format": 1, "queryType": "table",
+          "datasource": { "type": "grafana-clickhouse-datasource", "uid": "clickhouse" },
+          "rawSql": "SELECT tls_id AS `Kavşak`, argMax(level, window_end_ms) AS `Seviye`, argMax(active_plan, window_end_ms) AS `Aktif plan`, round(argMax(queue, window_end_ms), 1) AS `Kuyruk (araç)`, round(argMax(queue_per_lane, window_end_ms), 2) AS `Kuyruk/şerit`, round(argMax(avg_wait_s, window_end_ms), 1) AS `Ort. bekleme (s)`, round(argMax(avg_speed, window_end_ms) * 3.6, 1) AS `Ort. hız (km/sa)`, round(argMax(occupancy, window_end_ms), 1) AS `Doluluk (%)`, max(window_end_sim) AS `Sim zamanı (s)`, any(mode) AS `Mod` FROM traffic.tls_state WHERE run_id = '${run}' GROUP BY tls_id ORDER BY tls_id"
+        }
+      ]
+    },
+    {
+      "id": 2, "type": "timeseries", "title": "Kuyruk uzunluğu (araç) – kavşak başına",
+      "gridPos": { "h": 8, "w": 12, "x": 0, "y": 7 },
+      "datasource": { "type": "grafana-clickhouse-datasource", "uid": "clickhouse" },
+      "fieldConfig": { "defaults": { "unit": "short", "custom": { "lineWidth": 2, "fillOpacity": 8 } }, "overrides": [] },
+      "targets": [
+        {
+          "refId": "A", "editorType": "sql", "format": 0, "queryType": "timeseries",
+          "datasource": { "type": "grafana-clickhouse-datasource", "uid": "clickhouse" },
+          "rawSql": "SELECT ts AS time, tls_id, queue FROM traffic.tls_state WHERE run_id = '${run}' AND $__timeFilter(ts) ORDER BY time"
+        }
+      ]
+    },
+    {
+      "id": 3, "type": "timeseries", "title": "Ortalama bekleme süresi (s) – kavşak başına",
+      "gridPos": { "h": 8, "w": 12, "x": 12, "y": 7 },
+      "datasource": { "type": "grafana-clickhouse-datasource", "uid": "clickhouse" },
+      "fieldConfig": { "defaults": { "unit": "s", "custom": { "lineWidth": 2, "fillOpacity": 8 } }, "overrides": [] },
+      "targets": [
+        {
+          "refId": "A", "editorType": "sql", "format": 0, "queryType": "timeseries",
+          "datasource": { "type": "grafana-clickhouse-datasource", "uid": "clickhouse" },
+          "rawSql": "SELECT ts AS time, tls_id, avg_wait_s FROM traffic.tls_state WHERE run_id = '${run}' AND $__timeFilter(ts) ORDER BY time"
+        }
+      ]
+    },
+    {
+      "id": 4, "type": "state-timeline", "title": "Aktif sinyal planı – kontrol değişikliklerinin zaman çizelgesi",
+      "gridPos": { "h": 7, "w": 24, "x": 0, "y": 15 },
+      "datasource": { "type": "grafana-clickhouse-datasource", "uid": "clickhouse" },
+      "options": { "showValue": "auto", "mergeValues": true, "rowHeight": 0.8, "legend": { "showLegend": true } },
+      "fieldConfig": { "defaults": { "color": { "mode": "palette-classic" } }, "overrides": [] },
+      "targets": [
+        {
+          "refId": "A", "editorType": "sql", "format": 0, "queryType": "timeseries",
+          "datasource": { "type": "grafana-clickhouse-datasource", "uid": "clickhouse" },
+          "rawSql": "SELECT ts AS time, tls_id, active_plan FROM traffic.tls_state WHERE run_id = '${run}' AND $__timeFilter(ts) ORDER BY time"
+        }
+      ]
+    },
+    {
+      "id": 5, "type": "state-timeline", "title": "Yoğunluk seviyesi (LOW / MEDIUM / HIGH)",
+      "gridPos": { "h": 6, "w": 24, "x": 0, "y": 22 },
+      "datasource": { "type": "grafana-clickhouse-datasource", "uid": "clickhouse" },
+      "options": { "showValue": "auto", "mergeValues": true, "rowHeight": 0.8 },
+      "fieldConfig": {
+        "defaults": {
+          "mappings": [ { "type": "value", "options": {
+            "LOW": { "color": "green", "index": 0 },
+            "MEDIUM": { "color": "orange", "index": 1 },
+            "HIGH": { "color": "red", "index": 2 } } } ]
+        },
+        "overrides": []
+      },
+      "targets": [
+        {
+          "refId": "A", "editorType": "sql", "format": 0, "queryType": "timeseries",
+          "datasource": { "type": "grafana-clickhouse-datasource", "uid": "clickhouse" },
+          "rawSql": "SELECT ts AS time, tls_id, level FROM traffic.tls_state WHERE run_id = '${run}' AND $__timeFilter(ts) ORDER BY time"
+        }
+      ]
+    },
+    {
+      "id": 6, "type": "timeseries", "title": "Ortalama hız (km/sa)",
+      "gridPos": { "h": 7, "w": 12, "x": 0, "y": 28 },
+      "datasource": { "type": "grafana-clickhouse-datasource", "uid": "clickhouse" },
+      "fieldConfig": { "defaults": { "unit": "velocitykmh", "custom": { "lineWidth": 2 } }, "overrides": [] },
+      "targets": [
+        {
+          "refId": "A", "editorType": "sql", "format": 0, "queryType": "timeseries",
+          "datasource": { "type": "grafana-clickhouse-datasource", "uid": "clickhouse" },
+          "rawSql": "SELECT ts AS time, tls_id, avg_speed * 3.6 AS speed_kmh FROM traffic.tls_state WHERE run_id = '${run}' AND $__timeFilter(ts) ORDER BY time"
+        }
+      ]
+    },
+    {
+      "id": 7, "type": "timeseries", "title": "Doluluk (%)",
+      "gridPos": { "h": 7, "w": 12, "x": 12, "y": 28 },
+      "datasource": { "type": "grafana-clickhouse-datasource", "uid": "clickhouse" },
+      "fieldConfig": { "defaults": { "unit": "percent", "custom": { "lineWidth": 2 } }, "overrides": [] },
+      "targets": [
+        {
+          "refId": "A", "editorType": "sql", "format": 0, "queryType": "timeseries",
+          "datasource": { "type": "grafana-clickhouse-datasource", "uid": "clickhouse" },
+          "rawSql": "SELECT ts AS time, tls_id, occupancy FROM traffic.tls_state WHERE run_id = '${run}' AND $__timeFilter(ts) ORDER BY time"
+        }
+      ]
+    },
+    {
+      "id": 8, "type": "table", "title": "Uygulanan kontrol değişiklikleri",
+      "gridPos": { "h": 8, "w": 14, "x": 0, "y": 35 },
+      "datasource": { "type": "grafana-clickhouse-datasource", "uid": "clickhouse" },
+      "targets": [
+        {
+          "refId": "A", "editorType": "sql", "format": 1, "queryType": "table",
+          "datasource": { "type": "grafana-clickhouse-datasource", "uid": "clickhouse" },
+          "rawSql": "SELECT ts AS `Zaman`, sim_time AS `Sim (s)`, tls_id AS `Kavşak`, old_plan AS `Eski plan`, new_plan AS `Yeni plan`, level AS `Seviye`, reason AS `Gerekçe`, e2e_latency_ms AS `Uçtan uca gecikme (ms)` FROM traffic.control_events WHERE run_id = '${run}' ORDER BY ts DESC LIMIT 100"
+        }
+      ]
+    },
+    {
+      "id": 9, "type": "stat", "title": "Gecikme (ms): SUMO üretimi → karar uygulanması",
+      "gridPos": { "h": 8, "w": 10, "x": 14, "y": 35 },
+      "datasource": { "type": "grafana-clickhouse-datasource", "uid": "clickhouse" },
+      "fieldConfig": { "defaults": { "unit": "ms" }, "overrides": [] },
+      "options": { "reduceOptions": { "calcs": ["lastNotNull"], "fields": "", "values": false }, "textMode": "value_and_name" },
+      "targets": [
+        {
+          "refId": "A", "editorType": "sql", "format": 1, "queryType": "table",
+          "datasource": { "type": "grafana-clickhouse-datasource", "uid": "clickhouse" },
+          "rawSql": "SELECT round(avg(e2e_latency_ms)) AS `Uçtan uca ort.`, round(quantile(0.95)(e2e_latency_ms)) AS `Uçtan uca p95`, count() AS `Plan değişimi` FROM traffic.control_events WHERE run_id = '${run}'"
+        },
+        {
+          "refId": "B", "editorType": "sql", "format": 1, "queryType": "table",
+          "datasource": { "type": "grafana-clickhouse-datasource", "uid": "clickhouse" },
+          "rawSql": "SELECT round(avg(pipeline_latency_ms)) AS `Pencere→karar ort.`, round(quantile(0.95)(pipeline_latency_ms)) AS `Pencere→karar p95` FROM traffic.tls_state WHERE run_id = '${run}'"
+        }
+      ]
+    },
+    {
+      "id": 10, "type": "timeseries", "title": "Gecikme zaman serisi (ms)",
+      "gridPos": { "h": 7, "w": 12, "x": 0, "y": 43 },
+      "datasource": { "type": "grafana-clickhouse-datasource", "uid": "clickhouse" },
+      "fieldConfig": { "defaults": { "unit": "ms", "custom": { "drawStyle": "points", "pointSize": 6 } }, "overrides": [] },
+      "targets": [
+        {
+          "refId": "A", "editorType": "sql", "format": 0, "queryType": "timeseries",
+          "datasource": { "type": "grafana-clickhouse-datasource", "uid": "clickhouse" },
+          "rawSql": "SELECT ts AS time, avg(pipeline_latency_ms) AS `Pencere→karar` FROM traffic.tls_state WHERE run_id = '${run}' AND $__timeFilter(ts) GROUP BY time ORDER BY time"
+        },
+        {
+          "refId": "B", "editorType": "sql", "format": 0, "queryType": "timeseries",
+          "datasource": { "type": "grafana-clickhouse-datasource", "uid": "clickhouse" },
+          "rawSql": "SELECT ts AS time, e2e_latency_ms AS `Uçtan uca (uygulandı)` FROM traffic.control_events WHERE run_id = '${run}' AND $__timeFilter(ts) ORDER BY time"
+        }
+      ]
+    },
+    {
+      "id": 11, "type": "timeseries", "title": "Veri akışı: işlenen kayıt/saniye",
+      "gridPos": { "h": 7, "w": 12, "x": 12, "y": 43 },
+      "datasource": { "type": "grafana-clickhouse-datasource", "uid": "clickhouse" },
+      "fieldConfig": { "defaults": { "unit": "short", "custom": { "lineWidth": 2 } }, "overrides": [] },
+      "targets": [
+        {
+          "refId": "A", "editorType": "sql", "format": 0, "queryType": "timeseries",
+          "datasource": { "type": "grafana-clickhouse-datasource", "uid": "clickhouse" },
+          "rawSql": "SELECT ts AS time, processed_rows_per_second AS `Spark işlenen kayıt/s`, input_rows_per_second AS `Spark giriş kayıt/s` FROM traffic.pipeline_stats WHERE batch_id >= 0 AND $__timeFilter(ts) ORDER BY time"
+        },
+        {
+          "refId": "B", "editorType": "sql", "format": 0, "queryType": "timeseries",
+          "datasource": { "type": "grafana-clickhouse-datasource", "uid": "clickhouse" },
+          "rawSql": "SELECT toStartOfInterval(ts, INTERVAL 5 SECOND) AS time, count() / 5 AS `Kafka→ClickHouse ham kayıt/s` FROM traffic.raw_lane WHERE $__timeFilter(ts) GROUP BY time ORDER BY time"
+        }
+      ]
+    },
+    {
+      "id": 12, "type": "table", "title": "Deney özeti: sabit vs adaptif (tohum ortalamaları)",
+      "gridPos": { "h": 9, "w": 24, "x": 0, "y": 50 },
+      "datasource": { "type": "grafana-clickhouse-datasource", "uid": "clickhouse" },
+      "targets": [
+        {
+          "refId": "A", "editorType": "sql", "format": 1, "queryType": "table",
+          "datasource": { "type": "grafana-clickhouse-datasource", "uid": "clickhouse" },
+          "rawSql": "SELECT scenario AS `Senaryo`, mode AS `Mod`, count() AS `Koşu`, round(avg(avg_waiting_time_s), 2) AS `Bekleme (s)`, round(avg(avg_queue_veh), 2) AS `Kuyruk`, round(avg(avg_travel_time_s), 1) AS `Seyahat (s)`, round(avg(throughput_veh_h)) AS `Throughput (araç/sa)`, round(avg(avg_speed_ms) * 3.6, 1) AS `Hız (km/sa)`, round(avg(avg_stops), 2) AS `Duruş`, round(avg(plan_switches), 1) AS `Plan değişimi` FROM (SELECT * FROM traffic.run_summary FINAL ORDER BY inserted_at DESC LIMIT 1 BY scenario, seed, mode) GROUP BY scenario, mode ORDER BY scenario, mode"
+        }
+      ]
+    }
+  ]
+}
