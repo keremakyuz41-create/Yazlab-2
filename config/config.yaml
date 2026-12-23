@@ -35,6 +35,21 @@ network:
   min_links_per_tls: 6       # yaya geçidi gibi basit sinyalleri elemek için
   cluster_radius_m: 450      # birbirini etkileyen kavşak kümesi yarıçapı
   default_cycle_s: 90
+  # netconvert'in ürettiği sabit programın yerine geçecek faz dizileri (kavşak ID'si -> fazlar).
+  # Bu kavşakta 9 ayrı dur çizgisi tek sinyal olarak birleştiği için netconvert hepsine sırayla
+  # yeşil verip 333 s'lik döngü üretiyordu. Aşağıda 4 yöne birer faz var; çakışmayan sağ dönüşler
+  # eş zamanlı geçer (döngü 120 s). Link sırası: 0 batı-sağ, 1-3 güney, 4 doğu-sağ, 5-6 kuzey,
+  # 7-8 batı, 9-12 doğu, 13 güney-sağ, 14-15 doğu çıkışı. Başka bir ağ için boş bırakılabilir: {}
+  tls_programs:
+    "joinedS_9449574100_9449574102_9449574110_9449574117_#4more":
+      - { duration: 24, state: "GrrrrrrGGrrrrrGG" }   # batı
+      - { duration: 6,  state: "GrrrrrryyrrrrrGG" }
+      - { duration: 24, state: "GGGGrrrrrrrrrrGG" }   # güney
+      - { duration: 6,  state: "yyyyrrrrrrrrrryy" }
+      - { duration: 24, state: "rrrrGrrrrGGGGGrr" }   # doğu
+      - { duration: 6,  state: "rrrrGrrrryyyyGrr" }
+      - { duration: 24, state: "rrrrGGGrrrrrrGrr" }   # kuzey
+      - { duration: 6,  state: "rrrryyyrrrrrryrr" }
 
 # ---------------------------------------------------------------------
 # Simülasyon

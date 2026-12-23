@@ -7,6 +7,7 @@
 import json
 import math
 import os
+import re
 import subprocess
 import sys
 
@@ -40,6 +41,27 @@ def run_netconvert(osm_file: str, net_file: str, cycle: int):
     ]
     print("[network] netconvert çalışıyor...", flush=True)
     subprocess.run(cmd, check=True)
+
+
+def apply_tls_programs(net_file: str, programs: dict):
+    """Config'te verilen faz dizilerini ağ dosyasındaki ilgili tlLogic'in yerine yazar."""
+    if not programs:
+        return
+    with open(net_file, encoding="utf-8") as fh:
+        xml = fh.read()
+    for tls_id, phases in programs.items():
+        pat = re.compile(r'(<tlLogic id="' + re.escape(tls_id) + r'"[^>]*>)(.*?)(\n\s*</tlLogic>)', re.S)
+        m = pat.search(xml)
+        if not m:
+            raise RuntimeError(f"network.tls_programs: {tls_id} ağda yok")
+        n_links = len(re.search(r'state="([^"]+)"', m.group(2)).group(1))
+        if any(len(p["state"]) != n_links for p in phases):
+            raise RuntimeError(f"network.tls_programs: {tls_id} için {n_links} karakterlik state gerekli")
+        body = "".join(f'\n        <phase duration="{p["duration"]}" state="{p["state"]}"/>' for p in phases)
+        xml = xml[:m.start()] + m.group(1) + body + m.group(3) + xml[m.end():]
+        print(f"[network] {tls_id}: sinyal programı config'ten alındı", flush=True)
+    with open(net_file, "w", encoding="utf-8", newline="\n") as fh:
+        fh.write(xml)
 
 
 def _tls_info(tls):
@@ -108,6 +130,7 @@ def ensure_network(cfg, force=False):
         return net_file, sel_file
 
     run_netconvert(ncfg["osm_file"], net_file, ncfg["default_cycle_s"])
+    apply_tls_programs(net_file, ncfg.get("tls_programs") or {})
     net = sumolib.net.readNet(net_file)
     chosen = select_tls(net, ncfg)
     with open(sel_file, "w", encoding="utf-8") as fh:
