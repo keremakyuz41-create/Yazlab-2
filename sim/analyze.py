@@ -48,11 +48,14 @@ def _system_metrics(cfg, run_ids):
                          dateDiff('second', lagInFrame(ts, 1, ts) OVER (PARTITION BY run_id ORDER BY ts), ts) AS gap
                   FROM raw_lane WHERE run_id IN ({ids}))
             GROUP BY run_id""")
-        spark = ch.query("""
+        # yalnızca bu koşuların çalıştığı zaman aralığı (önceki/yarıda kalan koşular karışmasın)
+        spark = ch.query(f"""
             SELECT round(avg(processed_rows_per_second), 1) AS spark_rows_per_s,
                    round(max(processed_rows_per_second), 1) AS spark_rows_per_s_max,
                    round(avg(batch_duration_ms)) AS spark_batch_ms
-            FROM pipeline_stats WHERE batch_id >= 0 AND num_input_rows > 0""")
+            FROM pipeline_stats WHERE batch_id >= 0 AND num_input_rows > 0
+              AND ts >= (SELECT min(ts) FROM raw_lane WHERE run_id IN ({ids}))
+              AND ts <= (SELECT max(ts) FROM raw_lane WHERE run_id IN ({ids}))""")
     except Exception as exc:
         print(f"[analyze] ClickHouse sistem metrikleri alınamadı: {exc}")
         return None, None

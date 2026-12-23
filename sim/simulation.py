@@ -134,18 +134,24 @@ def _apply_events(events, t):
 
 
 def parse_tripinfo(path, duration):
+    """Ortalamalar yola çıkan TÜM araçları kapsar (koşu sonunda yolda kalanlar dahil);
+    throughput yalnızca varışını tamamlayanlardan hesaplanır."""
     n = 0
+    arrived = 0
     s = {"duration": 0.0, "waitingTime": 0.0, "waitingCount": 0.0, "timeLoss": 0.0, "routeLength": 0.0}
     for _ev, el in ET.iterparse(path, events=("end",)):
         if el.tag == "tripinfo":
             n += 1
+            if float(el.get("arrival", -1)) >= 0:
+                arrived += 1
             for k in s:
                 s[k] += float(el.get(k, 0))
             el.clear()
     d = max(n, 1)
     return {
-        "vehicles_arrived": n,
-        "throughput_veh_h": round(n / duration * 3600.0, 1),
+        "vehicles_arrived": arrived,
+        "vehicles_unfinished": n - arrived,
+        "throughput_veh_h": round(arrived / duration * 3600.0, 1),
         "avg_travel_time_s": round(s["duration"] / d, 2),
         "avg_waiting_time_s": round(s["waitingTime"] / d, 2),
         "avg_time_loss_s": round(s["timeLoss"] / d, 2),
@@ -172,6 +178,7 @@ def run_once(cfg, scenario, seed, mode, net_file, rou_file, selected, bus: Kafka
         "--step-length", str(step),
         "--time-to-teleport", str(sim["time_to_teleport_s"]),
         "--tripinfo-output", tripinfo,
+        "--tripinfo-output.write-unfinished", "true",
         "--no-step-log", "true", "--no-warnings", "true",
         "--duration-log.disable", "true",
     ]
@@ -194,6 +201,7 @@ def run_once(cfg, scenario, seed, mode, net_file, rou_file, selected, bus: Kafka
     switches = 0
     teleports = 0
     q_sum, q_samples, q_max = 0.0, 0, 0
+    undeparted = 0
     step_i = 0
     print(f"[sim] koşu başladı run_id={run_id} kavşaklar={tls_ids}", flush=True)
 
@@ -248,7 +256,8 @@ def run_once(cfg, scenario, seed, mode, net_file, rou_file, selected, bus: Kafka
                             "sim_time": t, "event_ts_ms": ev_ts, "produced_ts_ms": now_ms(),
                             "vehicle_count": veh, "halting": halt,
                             "mean_speed": traci.lane.getLastStepMeanSpeed(lane),
-                            "occupancy": traci.lane.getLastStepOccupancy(lane),
+                            # TraCI 0-1 arası oran verir; eşikler ve dashboard yüzde kullanır
+                            "occupancy": min(traci.lane.getLastStepOccupancy(lane) * 100.0, 100.0),
                             "waiting_time": traci.lane.getWaitingTime(lane),
                             "lane_length": traci.lane.getLength(lane),
                         }, key=tid)
@@ -261,6 +270,7 @@ def run_once(cfg, scenario, seed, mode, net_file, rou_file, selected, bus: Kafka
                 lag = wall_start + t / speed - time.time()
                 if lag > 0:
                     time.sleep(lag)
+        undeparted = len(traci.simulation.getPendingVehicles())
     finally:
         traci.close()
         bus.close()
@@ -272,6 +282,7 @@ def run_once(cfg, scenario, seed, mode, net_file, rou_file, selected, bus: Kafka
         "duration_s": duration, **parse_tripinfo(tripinfo, duration),
         "avg_queue_veh": round(q_sum / max(q_samples, 1) / max(len(tls_ids), 1), 3),
         "max_queue_veh": q_max,
+        "vehicles_undeparted": undeparted,
         "teleports": teleports, "plan_switches": switches,
         "records_sent": records, "wall_time_s": round(wall, 1),
         "records_per_s": round(records / wall, 1) if wall > 0 else 0.0,

@@ -26,6 +26,8 @@ SUMMARY_FIELDS = [
     "avg_queue_veh", "max_queue_veh", "teleports", "plan_switches", "records_sent", "wall_time_s",
     "records_per_s",
 ]
+# yalnızca runs.csv ve summary.json içinde (ClickHouse şemasında yok)
+CSV_FIELDS = SUMMARY_FIELDS + ["vehicles_unfinished", "vehicles_undeparted"]
 
 
 def wait_for_pipeline(ch, timeout=240):
@@ -47,7 +49,7 @@ def save_summary(cfg, ch, summary):
     path = os.path.join(cfg["simulation"]["results_dir"], "runs.csv")
     new = not os.path.exists(path)
     with open(path, "a", newline="", encoding="utf-8") as fh:
-        w = csv.DictWriter(fh, fieldnames=SUMMARY_FIELDS, extrasaction="ignore")
+        w = csv.DictWriter(fh, fieldnames=CSV_FIELDS, extrasaction="ignore")
         if new:
             w.writeheader()
         w.writerow(summary)
