@@ -83,6 +83,7 @@ Bittiğinde `results/` klasöründe şunlar oluşur:
 | Dosya | İçerik |
 |---|---|
 | `runs.csv` | Her koşunun trafik + sistem özet metrikleri |
+| `demo_runs.csv` | `docker compose up` ile çalışan demo koşusunun özeti (deney analizine katılmaz) |
 | `summary.csv` | Senaryo × mod için ortalama ve standart sapma |
 | `comparison.csv`, `comparison.md` | Sabit vs adaptif tablo ve yüzde iyileşme, koşu başına gecikme / kayıt/s |
 | `system_metrics.csv` | Uçtan uca gecikme (ort/p95), pencere→karar gecikmesi, ham kayıt/s, maksimum veri boşluğu |
@@ -182,7 +183,7 @@ decision/                 eşik tabanlı karar servisi
 common/                   ortak yapılandırma ve ClickHouse yardımcıları
 clickhouse/init/          şema (Kafka engine + materialized view)
 grafana/                  veri kaynağı ve dashboard provisioning
-docs/                     rapor taslağı
+docs/                     proje raporu (RAPOR.md) ve şekiller
 results/                  deney çıktıları
 ```
 
