@@ -45,8 +45,8 @@ def wait_for_pipeline(ch, timeout=240):
     print("[main] UYARI: Spark hazır sinyali alınamadı, yine de devam ediliyor.", flush=True)
 
 
-def save_summary(cfg, ch, summary):
-    path = os.path.join(cfg["simulation"]["results_dir"], "runs.csv")
+def save_summary(cfg, ch, summary, csv_name):
+    path = os.path.join(cfg["simulation"]["results_dir"], csv_name)
     new = not os.path.exists(path)
     with open(path, "a", newline="", encoding="utf-8") as fh:
         w = csv.DictWriter(fh, fieldnames=CSV_FIELDS, extrasaction="ignore")
@@ -59,13 +59,13 @@ def save_summary(cfg, ch, summary):
         print(f"[main] run_summary ClickHouse'a yazılamadı: {exc}", flush=True)
 
 
-def do_run(cfg, ch, bus, scenario, seed, mode):
+def do_run(cfg, ch, bus, scenario, seed, mode, csv_name="runs.csv"):
     net_file, sel_file = ensure_network(cfg)
     with open(sel_file, encoding="utf-8") as fh:
         selected = json.load(fh)["tls"]
     rou = generate_routes(cfg, scenario, seed, net_file, selected)
     summary = run_once(cfg, scenario, seed, mode, net_file, rou, selected, bus)
-    save_summary(cfg, ch, summary)
+    save_summary(cfg, ch, summary, csv_name)
     return summary
 
 
@@ -95,7 +95,9 @@ def main():
     bus = KafkaBus(cfg)
 
     if args.command in ("demo", "run"):
-        do_run(cfg, ch, bus, args.scenario, args.seed, args.mode)
+        # demo koşusu deney tablosuna (runs.csv) karışmasın
+        csv_name = "demo_runs.csv" if args.command == "demo" else "runs.csv"
+        do_run(cfg, ch, bus, args.scenario, args.seed, args.mode, csv_name)
         return
 
     ex = cfg["experiments"]
