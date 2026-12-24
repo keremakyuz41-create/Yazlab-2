@@ -59,11 +59,14 @@ def _system_metrics(cfg, run_ids):
     except Exception as exc:
         print(f"[analyze] ClickHouse sistem metrikleri alınamadı: {exc}")
         return None, None
+    if not cont:  # bu koşular başka bir bilgisayarda yapılmış, ClickHouse'ta kayıtları yok
+        return None, None
     df = pd.DataFrame({"run_id": run_ids})
     for part in (lat, pipe, cont):
         if part:
             df = df.merge(pd.DataFrame(part), on="run_id", how="left")
-    return df, (spark[0] if spark else None)
+    # Spark ortalaması yalnızca bütün koşular bu ClickHouse'ta varsa anlamlıdır
+    return df, (spark[0] if spark and len(cont) == len(run_ids) else None)
 
 
 def analyze(cfg):
@@ -100,9 +103,16 @@ def analyze(cfg):
     comp.to_csv(os.path.join(res, "comparison.csv"), index=False)
 
     sysdf, spark = _system_metrics(cfg, runs["run_id"].tolist())
+    sys_path = os.path.join(res, "system_metrics.csv")
+    old = pd.read_csv(sys_path).set_index("run_id") if os.path.exists(sys_path) else None
     if sysdf is not None:
         sysdf = runs[["run_id", "scenario", "seed", "mode", "records_per_s"]].merge(sysdf, on="run_id", how="left")
-        sysdf.to_csv(os.path.join(res, "system_metrics.csv"), index=False)
+        if old is not None:  # ClickHouse'ta olmayan koşuların kayıtlı değerleri korunur
+            order = list(sysdf.columns) + [c for c in old.columns if c not in sysdf.columns]
+            sysdf = sysdf.set_index("run_id").combine_first(old).loc[runs["run_id"]].reset_index()[order]
+        sysdf.to_csv(sys_path, index=False)
+    elif old is not None and runs["run_id"].isin(old.index).all():
+        sysdf = old.loc[runs["run_id"]].reset_index()
 
     # ---- grafikler ----
     scen_order = list(dict.fromkeys(runs["scenario"]))
@@ -141,6 +151,11 @@ def analyze(cfg):
         plt.close(fig)
 
     # ---- markdown rapor tablosu ----
+    md_path = os.path.join(res, "comparison.md")
+    old_spark = []
+    if os.path.exists(md_path):
+        with open(md_path, encoding="utf-8") as fh:
+            old_spark = [ln.strip() for ln in fh if ln.startswith("Spark:")]
     lines = ["# Deney Sonuçları (otomatik üretildi)", "",
              f"Koşu sayısı: {len(runs)}  |  Tohumlar: {sorted(runs['seed'].unique().tolist())}", "",
              "## Sabit zamanlı vs adaptif (tohum ortalamaları)", "",
@@ -154,13 +169,17 @@ def analyze(cfg):
         for _, r in sysdf.iterrows():
             def g(k):
                 v = r.get(k)
-                return "-" if pd.isna(v) else v
+                if pd.isna(v):
+                    return "-"
+                return int(v) if isinstance(v, float) and v.is_integer() else v
             lines.append(f"| {r['run_id']} | {r['mode']} | {g('records_per_s')} | {g('pipeline_avg_ms')}/{g('pipeline_p95_ms')} | "
                          f"{g('e2e_avg_ms')}/{g('e2e_p95_ms')} | {g('switches')} | {g('max_gap_s')} |")
     if spark:
         lines += ["", f"Spark: ortalama işlenen kayıt/s = {spark.get('spark_rows_per_s')}, "
                       f"maks = {spark.get('spark_rows_per_s_max')}, ortalama mikro-batch süresi = {spark.get('spark_batch_ms')} ms"]
+    elif old_spark:
+        lines += ["", old_spark[0]]
     lines += ["", "Grafikler: `results/plots/` klasöründe."]
-    with open(os.path.join(res, "comparison.md"), "w", encoding="utf-8") as fh:
+    with open(md_path, "w", encoding="utf-8") as fh:
         fh.write("\n".join(lines) + "\n")
     print("\n".join(lines))
